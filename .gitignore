@@ -11,3 +11,5 @@
 # Local editor files
 .vscode/
 .idea/
+# Executavel local do Go Worker
+/services/go-worker/gennus-worker
