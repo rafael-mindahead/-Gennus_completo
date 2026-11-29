@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 import { ArrowDownUp, ArrowRight, Package, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { ApiError, archiveProduct, getProducts } from '../../shared/api'
 import { currency, decimal } from '../../shared/format'
-import { Badge, Button, ConfirmDialog, InlineError, PageHeader, Pager, Panel, StateBlock } from '../../shared/ui'
+import { Badge, Button, ConfirmDialog, Notice, PageHeader, Pager, Panel, StateBlock } from '../../shared/ui'
 import { useAuth } from '../auth/AuthContext'
 import type { Product, ProductFilters } from '../../shared/types'
 
@@ -13,7 +13,7 @@ export default function Products() {
   const client = useQueryClient()
   const [params, setParams] = useSearchParams()
   const [target, setTarget] = useState<Product | null>(null)
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<{ message: string; variant: 'success' | 'error' } | null>(null)
   const page = Math.max(1, Number(params.get('page')) || 1)
   const rawSearch = params.get('q') || ''
   const q = useDeferredValue(rawSearch)
@@ -26,14 +26,14 @@ export default function Products() {
   const mutation = useMutation({
     mutationFn: (id: string) => archiveProduct(id),
     onSuccess: async () => {
-      setNotice('Produto arquivado. O saldo e a regra de recuperação permanecem sob responsabilidade do Laravel.')
+      setNotice({ message: 'Produto arquivado. O saldo e a regra de recuperação permanecem sob responsabilidade do Laravel.', variant: 'success' })
       setTarget(null)
       await client.invalidateQueries({ queryKey: ['products'] })
       await client.invalidateQueries({ queryKey: ['dashboard'] })
     },
     onError: (error) => {
       setTarget(null)
-      setNotice(error instanceof ApiError ? 'Arquivamento não confirmado: ' + error.message : 'Não foi possível confirmar o arquivamento.')
+      setNotice({ message: error instanceof ApiError ? 'Arquivamento não confirmado: ' + error.message : 'Não foi possível confirmar o arquivamento.', variant: 'error' })
     },
   })
 
@@ -57,10 +57,11 @@ export default function Products() {
       </div>
       <div className="catalog-filters">
         <label className="search-control"><Search size={18} /><span className="sr-only">Buscar nome ou código de barras</span><input value={rawSearch} onChange={e => setFilter('q', e.target.value)} placeholder="Buscar nome ou código de barras..." type="search" /></label>
+        <label className="category-control"><span className="sr-only">Filtrar por categoria</span><input type="search" placeholder="Categoria" value={filters.categoria} onChange={e => setFilter('categoria', e.target.value)} /></label>
         <label className="select-control"><SlidersHorizontal size={16}/><span className="sr-only">Filtrar por unidade</span><select aria-label="Filtrar por unidade" value={filters.unidade} onChange={e => setFilter('unidade', e.target.value)}><option value="">Todas unidades</option><option value="un">Unidades (un)</option><option value="kg">Quilogramas (kg)</option><option value="L">Litros (L)</option></select></label>
         <label className="select-control"><ArrowDownUp size={16}/><span className="sr-only">Ordenar produtos</span><select aria-label="Ordenar produtos" value={filters.sort + ':' + filters.order} onChange={e => { const [sort, order] = e.target.value.split(':'); setParams(previous => {const next = new URLSearchParams(previous); next.set('sort', sort); next.set('order', order); next.delete('page');return next}) }}><option value="id:desc">Mais recentes</option><option value="id:asc">Mais antigos</option><option value="nome:asc">Nome A–Z</option><option value="nome:desc">Nome Z–A</option><option value="estoque:asc">Menor estoque</option></select></label>
       </div>
-      <InlineError message={notice} />
+      <Notice message={notice?.message} variant={notice?.variant} />
       {query.isPending ? <StateBlock kind="loading" title="Carregando catálogo" message="Consultando a página solicitada." /> :
         query.isError || !query.data ? <StateBlock kind="error" title="Não foi possível listar produtos" message={query.error instanceof Error ? query.error.message : 'A API não respondeu.'} onRetry={() => void query.refetch()} /> :
         query.data.produtos.length === 0 ? <StateBlock title="Nenhum produto encontrado" message="Altere os filtros ou cadastre um novo produto, se sua conta tiver autorização." /> :
@@ -74,7 +75,7 @@ export default function Products() {
                 <td className="numeric-cell">{decimal(item.estoque, 3)} <small>{item.unidade}</small></td>
                 {showMoney && <td className="numeric-cell">{currency(item.preco)}</td>}
                 <td><Badge variant={Number(item.estoque) === 0 ? 'warning' : 'success'}>{Number(item.estoque) === 0 ? 'Zerado' : 'Disponível'}</Badge></td>
-                <td><div className="row-actions"><Link to={'/produtos/' + item.id} className="icon-action" title="Detalhes" aria-label={'Abrir ' + item.nome}><ArrowRight size={17} /></Link>{has('produtos.excluir') && <button className="icon-action destructive" aria-label={'Arquivar ' + item.nome} title="Arquivar produto" onClick={() => {setNotice('');setTarget(item)}}><Trash2 size={17} /></button>}</div></td>
+                <td><div className="row-actions"><Link to={'/produtos/' + item.id} className="icon-action" title="Detalhes" aria-label={'Abrir ' + item.nome}><ArrowRight size={17} /></Link>{has('produtos.excluir') && <button className="icon-action destructive" aria-label={'Arquivar ' + item.nome} title="Arquivar produto" onClick={() => {setNotice(null);setTarget(item)}}><Trash2 size={17} /></button>}</div></td>
               </tr>)}
             </tbody></table>
           </div>
