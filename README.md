@@ -4,7 +4,7 @@
 
 [![Backend checks](https://github.com/rafael-mindahead/-Gennus_completo/actions/workflows/backend-checks.yml/badge.svg?branch=develop%2Fgennus-2)](https://github.com/rafael-mindahead/-Gennus_completo/actions/workflows/backend-checks.yml)
 
-> **Status:** backend em desenvolvimento. A interface HTML/CSS/JS antiga foi retirada da branch `develop/gennus-2` para abrir espaço à futura implementação em React + TypeScript. CRUD de produtos, autenticação e o motor inicial de estoque estão implementados no Laravel; Go, React e Python/ML continuam planejados, sem serviços em produção.
+> **Status:** aplicação em desenvolvimento na `develop/gennus-2`. A SPA React + TypeScript foi implementada com login, catálogo, dashboard operacional e gestão de equipe. Laravel e MySQL continuam responsáveis por RBAC, validações e estoque. A integração IoT e módulos futuros exigem homologação; nada nesta branch está declarado pronto para produção.
 
 ## Objetivo
 
@@ -17,7 +17,7 @@ O Gennus 2.0 refatora um ERP originalmente desenvolvido em PHP para uma base Lar
 | Backend | PHP 8.4, Laravel 13, Eloquent, Actions |
 | Banco principal | MySQL 8.4 (InnoDB) |
 | Desenvolvimento/testes | SQLite em memória nos testes PHPUnit; MySQL em testes manuais de concorrência |
-| Interface | React + TypeScript (planejado; sem frontend operacional nesta branch) |
+| Interface | React 19 + TypeScript strict + Vite 8 + React Router + TanStack Query |
 | Infraestrutura local | Docker Compose, Nginx, PHP-FPM |
 | Qualidade | PHPUnit/Feature e GitHub Actions do backend |
 
@@ -25,7 +25,7 @@ O Gennus 2.0 refatora um ERP originalmente desenvolvido em PHP para uma base Lar
 
 ~~~mermaid
 flowchart TD
-    R["React + TypeScript (planejado)"] -. "UI futura" .-> N["Nginx: rotas HTTP preservadas"]
+    R["React + TypeScript (implementado)"] -. "UI futura" .-> N["Nginx: rotas HTTP preservadas"]
     N --> L["Laravel: autenticação, Actions e contratos HTTP"]
     L --> DB[("MySQL: estoque oficial e movimentações")]
 
@@ -54,7 +54,7 @@ flowchart TD
 │   ├── database/migrations/
 │   ├── routes/                 # web.php e api.php
 │   └── tests/                  # Feature e testes manuais MySQL
-├── frontend/                   # Pasta reservada para o React; contém apenas README
+├── frontend/                   # SPA React, design tokens e testes UI
 ├── infra/docker/               # PHP-FPM e Nginx
 ├── docs/
 └── compose.yaml
@@ -99,7 +99,7 @@ docker compose --env-file backend/.env exec app php artisan migrate
 docker compose --env-file backend/.env ps
 ~~~
 
-5. Para verificar o backend, acesse **http://localhost:8082/up** (health check). O Nginx continua encaminhando `/php/*` e `/api/*` ao Laravel. **A rota `/` não tem interface nesta fase e deve retornar 404**, até a chegada do React.
+5. Para verificar o backend, acesse **http://localhost:8082/up** (health check). O Nginx continua encaminhando `/php/*` e `/api/*` ao Laravel. **A rota `/` serve o frontend React construído em `frontend/dist`**. O Compose executa o build automaticamente antes do Nginx.
 
 Para desligar os serviços sem excluir dados:
 
@@ -111,7 +111,7 @@ docker compose --env-file backend/.env down
 
 ## Funcionalidades implementadas
 
-- Registro, login, sessão e logout com autenticação Laravel e CSRF nas rotas web; no momento, sem interface HTML. A nova SPA precisará ser integrada/testada posteriormente.
+- Registro interno, login, sessão e logout com autenticação Laravel, CSRF e capacidades derivadas de Gates na SPA React.
 - Produtos: Actions independentes de criação, consulta, edição e arquivamento lógico (Soft Delete), com validações e código de barras no backend.
 - Estoque: registro de movimentação via transação, `lockForUpdate()`, evento UUID único e rejeição de saldo negativo.
 - API interna inicial para recebimento de eventos do GenZIoT por token de serviço, **ainda sem worker Go conectado**.
@@ -179,7 +179,11 @@ A identidade visual roxo/preto do Gennus, com decisões sobre tipografia, sideba
 
 - Branch de trabalho: `develop/gennus-2`; `main` é atualizada após validação e merge.
 - Preferir mudanças pequenas, testes antes de merge e commits descritivos.
-- A interface legada foi descontinuada nesta branch; as telas históricas de vendas/financeiro **não comprovam** a existência de APIs transacionais completas.
+- A interface legada foi descontinuada nesta branch; a SPA React implementa o MVP operacional. As telas históricas de vendas/financeiro **não comprovam** a existência de APIs transacionais completas.
 - Para bugs ou melhorias, utilize as issues e o histórico de Pull Requests do repositório.
 
 **Status:** projeto em evolução; não é uma distribuição pronta para produção.
+
+## Portal React (ERS v0.2)
+
+O frontend real da V1 está em [`frontend/`](frontend/README.md). Para instalar dependências e desenvolver: `cd frontend && npm install && npm run dev` com a infraestrutura Docker executando em `http://localhost:8082`. O Compose também constrói o frontend antes de iniciar o Nginx. Foram adicionados contratos P0: capacidades de sessão, consulta paginada de produtos e agregados operacionais, além de testes Laravel/Frontend. O histórico de vendas, BI, financeiro e integração física permanecem fora do frontend MVP.
