@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { ArrowRight, LockKeyhole, Plus, ShieldCheck, UnlockKeyhole, UsersRound } from 'lucide-react'
 import { ApiError, getStaff, setBlocked, setStaffRole, setStaffStatus } from '../../shared/api'
-import { Badge, Button, ConfirmDialog, InlineError, PageHeader, Pager, Panel, StateBlock } from '../../shared/ui'
+import { Badge, Button, ConfirmDialog, Notice, PageHeader, Pager, Panel, StateBlock } from '../../shared/ui'
 import { useAuth } from '../auth/AuthContext'
 import type { Staff } from '../../shared/types'
 
@@ -13,15 +13,15 @@ export default function UsersPage() {
   const client = useQueryClient()
   const [page, setPage] = useState(1)
   const [pending, setPending] = useState<PendingAction | null>(null)
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<{ message: string; variant: 'success' | 'error' } | null>(null)
   const query = useQuery({ queryKey: ['staff', page], queryFn: () => getStaff(page), staleTime: 10_000 })
   const mutation = useMutation({
     mutationFn: (action: PendingAction) => action.execute(),
-    onSuccess: async () => { setPending(null); setNotice('Ação confirmada pelo servidor.'); await client.invalidateQueries({ queryKey: ['staff'] }); await client.invalidateQueries({ queryKey: ['session'] }); },
-    onError: (error) => { setPending(null); setNotice(error instanceof ApiError ? 'Operação não confirmada: ' + error.message : 'Falha de conexão. Consulte novamente antes de repetir.'); },
+    onSuccess: async () => { setPending(null); setNotice({ message: 'Ação confirmada pelo servidor.', variant: 'success' }); await client.invalidateQueries({ queryKey: ['staff'] }); await client.invalidateQueries({ queryKey: ['session'] }); },
+    onError: (error) => { setPending(null); setNotice({ message: error instanceof ApiError ? 'Operação não confirmada: ' + error.message : 'Falha de conexão. Consulte novamente antes de repetir.', variant: 'error' }); },
   })
   function choose(user: Staff, label: string, message: string, execute: () => Promise<unknown>) {
-    setNotice('')
+    setNotice(null)
     setPending({ user, label, message, execute })
   }
   const currentUserId = session?.id
@@ -30,7 +30,7 @@ export default function UsersPage() {
     <div className="team-intro"><div className="team-intro-icon"><ShieldCheck size={25}/></div><div><h2>Gestão de acessos</h2><p>Ações administrativas passam pelas permissões do Laravel e são confirmadas antes do envio. Contas administradoras são protegidas.</p></div></div>
     <Panel className="catalog-panel">
       <div className="catalog-toolbar"><div className="catalog-heading"><span className="catalog-heading-symbol"><UsersRound size={20}/></span><div><h2>Funcionários</h2><p>Listagem paginada · campos pessoais mínimos</p></div></div><Badge variant="purple">Admin</Badge></div>
-      <InlineError message={notice} />
+      <Notice message={notice?.message} variant={notice?.variant} />
       {query.isPending ? <StateBlock kind="loading" title="Carregando equipe" message="Consultando a lista autorizada." /> :
         query.isError || !query.data ? <StateBlock kind="error" title="Não foi possível consultar" message={query.error instanceof Error ? query.error.message : 'A API de usuários está indisponível.'} onRetry={() => void query.refetch()} /> :
         query.data.usuarios.length === 0 ? <StateBlock title="Nenhum usuário nesta página" message="Não há registros disponíveis para o intervalo solicitado." /> :
