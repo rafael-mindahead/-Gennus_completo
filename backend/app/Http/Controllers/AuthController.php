@@ -38,7 +38,7 @@ final class AuthController extends Controller
                 'status' => 'ok',
                 'mensagem' => 'Usuário cadastrado com sucesso.',
                 'data' => [
-                    'id' => $usuario->id
+                    'id' => (string)$usuario->id
                 ]
             ], 201);
 
@@ -89,7 +89,7 @@ final class AuthController extends Controller
             'status' => 'ok',
             'mensagem' => 'Login realizado com sucesso',
             'data' => [
-                'id' => $usuario->id,
+                'id' => (string)$usuario->id,
                 'nome'=> $usuario->name
             ]
         ]);
@@ -118,7 +118,7 @@ final class AuthController extends Controller
             'status' => 'ok',
             'mensagem' => '',
             'data' => [
-                'id' => $usuario->id,
+                'id' => (string)$usuario->id,
                 'nome' => $usuario->name,
                 'email_corporativo' => $usuario->email,
                 'perfil' => $usuario->perfil,
