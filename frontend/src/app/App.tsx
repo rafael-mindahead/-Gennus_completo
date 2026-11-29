@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
-import { ArrowRight, Boxes, ChevronDown, CircleHelp, Gauge, LayoutGrid, Menu, Package, Shield, Users, X } from 'lucide-react'
+import { ArrowRight, Boxes, ChevronDown, CircleHelp, Gauge, LayoutGrid, LogOut, Menu, Package, Shield, Users, X } from 'lucide-react'
 import { AuthProvider, useAuth } from '../features/auth/AuthContext'
 import { LoginPage } from '../features/auth/Login'
 import { Button, StateBlock } from '../shared/ui'
@@ -78,12 +78,11 @@ function Shell() {
     <div className="main-area">
       <header className="topbar">
         <div className="topbar-left"><button className="mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Abrir menu"><Menu size={21} /></button><span className="breadcrumb-root">Workspace</span><span className="breadcrumb-slash">/</span><strong>{segment}</strong></div>
-        <div className="topbar-right"><span className="environment-status"><span className="environment-pulse" /> Ambiente operacional</span><Link className="topbar-avatar" to="/conta" aria-label="Minha conta">{initials(session?.nome ?? 'U')}</Link></div>
+        <div className="topbar-right"><span className="environment-status">Portal Gennus 2.0</span><button className="topbar-signout" type="button" onClick={() => void handleLogout()} aria-label="Encerrar sessão" title="Encerrar sessão"><LogOut size={17} /></button><Link className="topbar-avatar" to="/conta" aria-label="Minha conta">{initials(session?.nome ?? 'U')}</Link></div>
       </header>
       {logoutError && <div className="topbar-alert" role="alert">{logoutError} <Button variant="quiet" onClick={() => navigate('/conta')}>Abrir conta</Button></div>}
       <main id="main" className="main-content"><Suspense fallback={<StateBlock kind="loading" title="Carregando módulo" message="Preparando a interface…" />}><Outlet /></Suspense></main>
     </div>
-    <button className="sr-only" onClick={handleLogout}>Encerrar sessão</button>
   </div>
 }
 function NotFound() { return <div className="fullscreen-state"><StateBlock kind="empty" title="Página não encontrada" message="O endereço solicitado não existe no workspace Gennus." /><Link to="/dashboard" className="under-state-link">Voltar à visão geral</Link></div> }
