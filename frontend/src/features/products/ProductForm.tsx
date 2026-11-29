@@ -48,14 +48,15 @@ export default function ProductForm() {
   const stockField = register('estoque', { setValueAs: canonical })
 
   useEffect(() => {
-    if (productQuery.data) {
+    // Não sobrescrever edições locais quando o TanStack Query revalidar ao focar a aba.
+    if (productQuery.data && !isDirty) {
       const p = productQuery.data
       reset({
         nome: p.nome, categoria: p.categoria ?? '', unidade: p.unidade,
         custo: p.custo, preco: p.preco, estoque: p.estoque, codigo_barras: p.codigo_barras ?? '',
       })
     }
-  }, [productQuery.data, reset])
+  }, [productQuery.data, reset, isDirty])
 
   const mutation = useMutation({
     mutationFn: (values: Values) => {

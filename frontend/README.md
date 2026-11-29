@@ -69,6 +69,9 @@ Nos formulários de produto e funcionário, a navegação interna (menu, links, 
 
 O `frontend/package-lock.json` está versionado; o CI instala exatamente as dependências travadas via `npm ci`. Atualizações devem ser revisadas e regenerar o lockfile conscientemente.
 
+## Homologação full-stack no CI
+A pipeline `fullstack-e2e.yml` monta um ambiente efêmero (Nginx, PHP-FPM, Laravel e MySQL 8.4), cria uma conta de teste exclusiva, executa migrations e os testes Playwright reais de autenticação e catálogo. Nunca usa o banco de produção. Ao final do job, descarta os volumes de teste. O navegador não recebe o token privado de integração IoT. O frontend é construído no Compose com `npm ci`.
+
 ## Limitações antes da homologação
 - **Validação em escala:** executar benchmark com 10 mil produtos, analisar `EXPLAIN` das consultas `LIKE`, tempos de resposta e Web Vitals. Ainda não há resultados certificados.
 - **Acessibilidade e navegadores:** auditar WCAG 2.2 AA e Chrome, Firefox, Safari em 360/768/1024/1440 px.
