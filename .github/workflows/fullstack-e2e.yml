@@ -89,6 +89,9 @@ jobs:
           done
           docker compose --env-file backend/.env logs --tail 100
           exit 1
+      - name: Restore frontend workspace ownership after Docker build
+        # Docker executa o builder como root e pode criar o mountpoint node_modules como root no runner.
+        run: sudo chown -R "$(id -u):$(id -g)" frontend
       - name: Install browser test dependencies
         working-directory: frontend
         run: |
