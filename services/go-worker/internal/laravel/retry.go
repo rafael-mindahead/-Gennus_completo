@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"time"
 )
 
@@ -35,11 +36,20 @@ func (c *Cliente) EnviarComRetry(ctx context.Context, evento Evento, politica Po
 			return codigo, err
 		}
 		var erroHTTP *ErroHTTP
-		if !errors.As(err, &erroHTTP) {
+		var erroURL *url.Error
+		temporario := false
+		switch {
+		case errors.As(err, &erroHTTP):
+			temporario = erroHTTP.Temporario()
+
+		case errors.As(err, &erroURL):
+			temporario = !errors.Is(err, context.Canceled)
+		}
+		if !temporario {
 			return codigo, err
 		}
-		if !erroHTTP.Temporario() {
-			return codigo, err
+		if ctx.Err() != nil {
+			return codigo, ctx.Err()
 		}
 		//espera sem impedir o cancelamento
 		timer := time.NewTimer(espera)
