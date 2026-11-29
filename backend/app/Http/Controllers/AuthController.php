@@ -9,6 +9,7 @@ use App\Modules\Auth\Actions\LogoutUser;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
@@ -37,7 +38,7 @@ final class AuthController extends Controller
                 'status' => 'ok',
                 'mensagem' => 'Usuário cadastrado com sucesso.',
                 'data' => [
-                    'id' => $usuario->id
+                    'id' => (string)$usuario->id
                 ]
             ], 201);
 
@@ -88,7 +89,7 @@ final class AuthController extends Controller
             'status' => 'ok',
             'mensagem' => 'Login realizado com sucesso',
             'data' => [
-                'id' => $usuario->id,
+                'id' => (string)$usuario->id,
                 'nome'=> $usuario->name
             ]
         ]);
@@ -103,13 +104,25 @@ final class AuthController extends Controller
             ], 401);
         }
         $usuario = Auth::user();
+        // A API expõe exclusivamente capacidades calculadas pelos Gates atuais.
+        $nomes = [
+            'produtos.visualizar', 'produtos.gravar',
+            'produtos.excluir', 'produtos.restaurar',
+            'usuarios.criar', 'usuarios.gerenciar',
+        ];
+        $capacidades = array_values(array_filter(
+            $nomes,
+            fn (string $capacidade): bool => Gate::forUser($usuario)->allows($capacidade)
+        ));
         return response()->json([
             'status' => 'ok',
             'mensagem' => '',
             'data' => [
-                'id' => $usuario->id,
+                'id' => (string)$usuario->id,
                 'nome' => $usuario->name,
-                'email_corporativo' => $usuario->email
+                'email_corporativo' => $usuario->email,
+                'perfil' => $usuario->perfil,
+                'capacidades' => $capacidades,
             ]
         ]);
     }

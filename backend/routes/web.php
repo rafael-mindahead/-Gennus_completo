@@ -18,6 +18,10 @@ Route::get('/php/valida_sessao.php', [AuthController::class, 'session']);
 Route::post('/php/cliente_logoff.php', [AuthController::class, 'logout']);
 
 Route::middleware('auth')->group(function () {
+    Route::get('/php/produtos_paginados.php', [ProdutoController::class, 'paginados'])
+        ->middleware('can:produtos.visualizar');
+    Route::get('/php/dashboard_resumo.php', [ProdutoController::class, 'resumo'])
+        ->middleware('can:produtos.visualizar');
     Route::get(
         '/php/produto_get.php',
         [ProdutoController::class, 'index']

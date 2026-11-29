@@ -1,0 +1,119 @@
+name: Full-stack browser homologation
+
+on:
+  pull_request:
+    branches: ['main']
+    paths:
+      - 'frontend/**'
+      - 'backend/**'
+      - 'compose.yaml'
+      - 'infra/docker/**'
+      - '.github/workflows/fullstack-e2e.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: fullstack-e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-real:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: 'frontend/package-lock.json'
+      - name: Configure isolated, ephemeral test database
+        run: |
+          set -euo pipefail
+          DB_PASS="$(openssl rand -hex 24)"
+          ROOT_PASS="$(openssl rand -hex 24)"
+          cat > backend/.env <<EOF
+          APP_NAME=Gennus
+          APP_ENV=testing
+          APP_KEY=
+          APP_DEBUG=false
+          APP_URL=http://127.0.0.1:8082
+          DB_CONNECTION=mysql
+          DB_HOST=db
+          DB_PORT=3306
+          DB_DATABASE=gennus_v2
+          DB_USERNAME=gennus
+          DB_PASSWORD=${DB_PASS}
+          DB_ROOT_PASSWORD=${ROOT_PASS}
+          SESSION_DRIVER=database
+          CACHE_STORE=database
+          QUEUE_CONNECTION=sync
+          LOG_CHANNEL=stderr
+          EOF
+      - name: Start disposable MySQL and Laravel
+        run: |
+          set -euo pipefail
+          docker compose --env-file backend/.env up -d --build db app
+          docker compose --env-file backend/.env exec -T app composer install --prefer-dist --no-interaction --no-progress
+          docker compose --env-file backend/.env exec -T app php artisan key:generate --force
+          docker compose --env-file backend/.env up -d --force-recreate app
+          docker compose --env-file backend/.env exec -T app php artisan migrate --force
+      - name: Create temporary E2E administrator
+        run: |
+          set -euo pipefail
+          E2E_PASS="$(openssl rand -hex 22)"
+          echo "::add-mask::${E2E_PASS}"
+          echo "GENNUS_E2E_ADMIN_EMAIL=e2e.admin@gennus.test" >> "${GITHUB_ENV}"
+          echo "GENNUS_E2E_ADMIN_PASSWORD=${E2E_PASS}" >> "${GITHUB_ENV}"
+          docker compose --env-file backend/.env exec -T -e E2E_ADMIN_PASSWORD="${E2E_PASS}" app \
+            php artisan tinker --execute='$user = \App\Models\User::create(["name" => "E2E Administrator", "email" => "e2e.admin@gennus.test", "password" => getenv("E2E_ADMIN_PASSWORD")]); $user->forceFill(["perfil" => "administrador"])->save();'
+      - name: Prepare writable Laravel runtime paths for PHP-FPM
+        run: |
+          docker compose --env-file backend/.env exec -T -u root app sh -c '
+            mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
+            chown -R www-data:www-data storage bootstrap/cache
+            chmod -R u+rwX,g+rwX storage bootstrap/cache
+          '
+      - name: Build and expose the SPA through Nginx
+        run: |
+          set -euo pipefail
+          docker compose --env-file backend/.env up -d --build nginx
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8082/up > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          docker compose --env-file backend/.env logs --tail 100
+          exit 1
+      - name: Restore frontend workspace ownership after Docker build
+        # Docker executa o builder como root e pode criar o mountpoint node_modules como root no runner.
+        run: sudo chown -R "$(id -u):$(id -g)" frontend
+      - name: Install browser test dependencies
+        working-directory: frontend
+        run: |
+          npm install --global npm@11
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Verify real authentication and database mutations
+        working-directory: frontend
+        env:
+          GENNUS_E2E_BASE_URL: http://127.0.0.1:8082
+          GENNUS_E2E_ALLOW_WRITES: 'true'
+        run: npx playwright test e2e/live-auth.spec.ts e2e/live-catalog.spec.ts e2e/live-staff.spec.ts
+      - name: Upload traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-real-traces
+          path: frontend/test-results
+          if-no-files-found: ignore
+      - name: Destroy disposable test stack
+        if: always()
+        run: |
+          if test -f backend/.env; then
+            docker compose --env-file backend/.env down -v --remove-orphans
+          fi

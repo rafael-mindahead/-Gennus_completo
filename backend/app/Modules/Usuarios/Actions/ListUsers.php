@@ -19,7 +19,7 @@ final class ListUsers
             'bloqueado_em',
         ])->orderBy('id')->paginate($porPagina)->through(
             fn(User $usuario) => [
-                'id' => $usuario->id,
+                'id' => (string)$usuario->id,
                 'nome' => $usuario->name,
                 'sobrenome' => $usuario->sobrenome,
                 'email_corporativo' => $usuario->email,

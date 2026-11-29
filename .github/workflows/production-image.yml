@@ -1,0 +1,54 @@
+name: Production image smoke
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'infra/docker/production/**'
+      - '.dockerignore'
+      - '.github/workflows/production-image.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docker-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production image
+        run: docker build -f infra/docker/production/Dockerfile -t gennus-v1:ci .
+      - name: Start production-like container with isolated test configuration
+        run: |
+          set -euo pipefail
+          APP_KEY="base64:$(openssl rand -base64 32)"
+          docker run -d --name gennus-v1-ci -p 127.0.0.1:18080:8080 \
+            -e APP_KEY="$APP_KEY" -e APP_ENV=production -e APP_DEBUG=false \
+            -e SESSION_DRIVER=array -e CACHE_STORE=array \
+            gennus-v1:ci
+          for attempt in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:18080/up > /dev/null; then
+              echo 'Laravel health check OK'
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs gennus-v1-ci
+          exit 1
+      - name: Verify SPA and unauthorized API response
+        run: |
+          set -euo pipefail
+          curl -fsS http://127.0.0.1:18080/login | grep -q 'Gennus'
+          status="$(curl -s -o /tmp/gennus-session.json -w '%{http_code}' \
+            -H 'Accept: application/json' http://127.0.0.1:18080/php/valida_sessao.php)"
+          test "$status" = '401'
+      - name: Logs on failure
+        if: failure()
+        run: docker logs gennus-v1-ci || true
+      - name: Cleanup
+        if: always()
+        run: docker rm -f gennus-v1-ci || true
