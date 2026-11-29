@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
-import { ArrowRight, Boxes, ChevronDown, CircleHelp, Command, Gauge, LayoutGrid, LogOut, Menu, Package, Shield, Users, X } from 'lucide-react'
+import { ArrowRight, Boxes, ChevronDown, CircleHelp, Gauge, LayoutGrid, Menu, Package, Shield, Users, X } from 'lucide-react'
 import { AuthProvider, useAuth } from '../features/auth/AuthContext'
 import { LoginPage } from '../features/auth/Login'
 import { Button, StateBlock } from '../shared/ui'
