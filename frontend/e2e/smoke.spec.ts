@@ -18,7 +18,7 @@ test('login com sessão, dashboard agregado e catálogo real via contratos mocka
   await page.getByLabel('Senha', { exact: true }).fill('Senha123456')
   await page.getByRole('button', { name: /Entrar no Gennus/i }).click()
   await expect(page).toHaveURL(/\/dashboard$/)
-  await expect(page.getByText('Contagem de produtos', { exact: false })).toBeVisible()
+  await expect(page.getByText('Contagem de produtos, não de unidades de estoque.', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Produtos', exact: true }).click()
   await expect(page.getByText('Teclado')).toBeVisible()
   await expect(page.getByText('0001234567890', { exact: false })).toBeVisible()
