@@ -47,15 +47,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     navigate('/login', { replace: true })
   }, [client, navigate])
 
-  const session = sessionQuery.data
+  const { data: session, isPending: loading, error: queryError, refetch } = sessionQuery
   const value = useMemo<AuthContextValue>(() => ({
     session,
-    loading: sessionQuery.isPending,
-    error: sessionQuery.error instanceof ApiError ? sessionQuery.error : sessionQuery.error ? new ApiError(0, 'Falha ao verificar sessão.') : null,
+    loading,
+    error: queryError instanceof ApiError ? queryError : queryError ? new ApiError(0, 'Falha ao verificar sessão.') : null,
     has: (ability) => Boolean(session?.capacidades.includes(ability)),
     signIn, signOut,
-    retry: () => void sessionQuery.refetch(),
-  }), [session, sessionQuery.isPending, sessionQuery.error, sessionQuery.refetch, signIn, signOut])
+    retry: () => void refetch(),
+  }), [session, loading, queryError, refetch, signIn, signOut])
   return <Context.Provider value={value}>{children}</Context.Provider>
 }
 
