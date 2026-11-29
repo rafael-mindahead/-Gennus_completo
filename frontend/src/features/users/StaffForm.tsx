@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import { useForm } from 'react-hook-form'
@@ -22,7 +22,7 @@ export default function StaffForm() {
   const [error, setError] = useState('')
   const navigate = useNavigate()
   const client = useQueryClient()
-  const { register, handleSubmit, formState: { errors } } = useForm<Values>({
+  const { register, handleSubmit, formState: { errors, isDirty } } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { nome: '', sobrenome: '', email_corporativo: '', senha: '', confirmar_senha: '', perfil: 'leitor' },
   })
@@ -31,8 +31,26 @@ export default function StaffForm() {
     onSuccess: async () => { await client.invalidateQueries({ queryKey: ['staff'] }); navigate('/usuarios', { replace: true }) },
     onError: (reason) => setError(reason instanceof ApiError ? reason.message : 'Cadastro não confirmado; verifique a lista antes de repetir.'),
   })
+  useEffect(() => {
+    function confirmLeave(event: BeforeUnloadEvent) {
+      if (!isDirty || mutation.isPending) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', confirmLeave)
+    return () => window.removeEventListener('beforeunload', confirmLeave)
+  }, [isDirty, mutation.isPending])
+
+  function leaveForm() {
+    if (!isDirty || window.confirm('Existem alterações não salvas. Deseja sair mesmo assim?')) {
+      navigate('/usuarios')
+    }
+  }
+
   return <div className="page-fade">
-    <Link to="/usuarios" className="back-link"><ArrowLeft size={17}/> Voltar à equipe</Link>
+    <Link to="/usuarios" className="back-link" onClick={event => {
+      if (isDirty && !window.confirm('Existem alterações não salvas. Deseja sair mesmo assim?')) event.preventDefault()
+    }}><ArrowLeft size={17}/> Voltar à equipe</Link>
     <PageHeader overline="ADMINISTRAÇÃO / CONVITE INTERNO" title="Novo funcionário" description="Crie uma conta corporativa com as permissões adequadas." />
     <div className="form-layout">
       <Panel className="form-panel">
@@ -47,7 +65,7 @@ export default function StaffForm() {
             <Field label="Confirmar senha" id="confirmar_senha" type="password" autoComplete="new-password" placeholder="Repita a senha" {...register('confirmar_senha')} error={errors.confirmar_senha?.message} />
           </div>
           <InlineError message={error} />
-          <div className="form-actions"><Button type="button" variant="secondary" onClick={() => navigate('/usuarios')}>Cancelar</Button><Button type="submit" busy={mutation.isPending}><Save size={17}/> Criar funcionário</Button></div>
+          <div className="form-actions"><Button type="button" variant="secondary" onClick={leaveForm}>Cancelar</Button><Button type="submit" busy={mutation.isPending}><Save size={17}/> Criar funcionário</Button></div>
         </form>
       </Panel>
       <aside className="form-sidebar">
