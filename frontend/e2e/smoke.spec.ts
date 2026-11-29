@@ -42,3 +42,29 @@ test('a tela de login mantém formulário utilizável em 360px', async ({ page }
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
   expect(overflow).toBe(false)
 })
+
+
+test('perfil leitor não recebe ações administrativas nem preços comerciais', async ({ page }) => {
+  await page.route('**/php/valida_sessao.php', route => route.fulfill({
+    json: { status: 'ok', data: { id: '2', nome: 'Pessoa Leitura',
+      email_corporativo: 'leitor@example.test', perfil: 'leitor',
+      capacidades: ['produtos.visualizar'] } },
+  }))
+  await page.route('**/php/produtos_paginados.php**', route => route.fulfill({
+    json: { status: 'ok', data: {
+      produtos: [{ id: '42', nome: 'Teclado', categoria: 'Periféricos',
+        unidade: 'un', estoque: '10.000', codigo_barras: null }],
+      paginacao: { pagina_atual: 1, por_pagina: 20, total: 1, ultima_pagina: 1 },
+    } },
+  }))
+
+  await page.goto('/produtos')
+  await expect(page.getByText('Teclado')).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: 'Preço' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Novo produto' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Equipe' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Arquivar Teclado' })).toHaveCount(0)
+
+  await page.goto('/usuarios')
+  await expect(page.getByText('Acesso restrito')).toBeVisible()
+})
