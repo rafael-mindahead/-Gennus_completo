@@ -24,6 +24,14 @@ func main() {
 func executar() error {
 	url := os.Getenv("GENNUS_INTEGRATION_URL")
 	token := os.Getenv("GENNUS_INTEGRATION_TOKEN")
+	prazoShutdown := 25 * time.Second
+	if valor := os.Getenv("GENNUS_SHUTDOWN_TIMEOUT"); valor != "" {
+		prazo, err := time.ParseDuration(valor)
+		if err != nil || prazo <= 0 {
+			return fmt.Errorf("GENNUS_SHUTDOWN_TIMEOUT invalido: %q", valor)
+		}
+		prazoShutdown = prazo
+	}
 	sinais := make(chan os.Signal, 1)
 	signal.Notify(sinais, os.Interrupt, syscall.SIGTERM)
 	defer signal.Stop(sinais)
@@ -33,9 +41,17 @@ func executar() error {
 	go func() {
 		select {
 		case sinal := <-sinais:
-			fmt.Fprintf(os.Stderr, "sinal %v recebido. Encerrando com seguranca...\n", sinal)
+			fmt.Fprintf(os.Stderr, "Sinal %v recebido. Aguardando encerramento...\n", sinal)
 			close(pararLeitura)
-			//Tenta desbloquear a leitura pendente da entrada padrao.
+			limite := time.NewTimer(prazoShutdown)
+			defer limite.Stop()
+			select {
+			case <-processamentoFinalizado:
+				fmt.Fprintln(os.Stderr, "Worker encerrado dentro do prazo")
+			case <-limite.C:
+				fmt.Fprintln(os.Stderr, "ERRO: prazo de shutdown excedido. Eventos podem estar sem confirmacao.")
+				os.Exit(1)
+			}
 		case <-processamentoFinalizado:
 			return
 		}
@@ -90,11 +106,7 @@ func executar() error {
 				if !ok {
 					return
 				}
-				select {
-				case <-pararLeitura:
-					return
-				case eventos <- evento:
-				}
+				eventos <- evento
 			}
 		}
 	}()
@@ -102,7 +114,7 @@ func executar() error {
 	var erroProcessamento error
 	for resultado := range Pool.Processar(context.Background(), eventos) {
 		if resultado.Err != nil {
-			fmt.Fprintln(os.Stderr, resultado.Err)
+			fmt.Fprintf(os.Stderr, "Evento %s sem confimacao: %v\n", resultado.Evento.EventoID, resultado.Err)
 			if erroProcessamento == nil {
 				erroProcessamento = resultado.Err
 			}
