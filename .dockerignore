@@ -1,0 +1,18 @@
+# Nunca incorporar segredos, dados locais ou dependências instaladas na imagem.
+.git
+.github
+**/.env
+**/.env.*
+**/node_modules
+**/vendor
+**/dist
+**/test-results
+**/playwright-report
+**/.DS_Store
+**/.phpunit.cache
+backend/storage/logs/*
+backend/storage/framework/cache/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/bootstrap/cache/*.php
+!backend/.env.example

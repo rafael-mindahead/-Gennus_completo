@@ -1,0 +1,81 @@
+name: Azure V1 - manual release
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Digite DEPLOY para publicar a V1 após homologação'
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: azure-v1-release
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirmation == 'DEPLOY' }}
+    environment: azure-staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Azure configuration
+        env:
+          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+          ACR: ${{ vars.AZURE_ACR_NAME }}
+          APP: ${{ vars.AZURE_CONTAINER_APP_NAME }}
+          CLIENT: ${{ secrets.AZURE_CLIENT_ID }}
+          TENANT: ${{ secrets.AZURE_TENANT_ID }}
+          SUB: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          test -n "$RG" && test -n "$ACR" && test -n "$APP"
+          test -n "$CLIENT" && test -n "$TENANT" && test -n "$SUB"
+      - name: Login via Azure OIDC (sem senha no GitHub)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Confirm pre-provisioned Azure resources and HTTPS ingress
+        env:
+          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+          ACR: ${{ vars.AZURE_ACR_NAME }}
+          APP: ${{ vars.AZURE_CONTAINER_APP_NAME }}
+        run: |
+          set -euo pipefail
+          az acr show --name "$ACR" --query name -o tsv > /dev/null
+          port="$(az containerapp show -g "$RG" -n "$APP" --query properties.configuration.ingress.targetPort -o tsv)"
+          insecure="$(az containerapp show -g "$RG" -n "$APP" --query properties.configuration.ingress.allowInsecure -o tsv)"
+          test "$port" = "8080"
+          test "$insecure" = "false"
+      - name: Build and publish tested SHA to Azure Container Apps
+        uses: azure/container-apps-deploy-action@v1
+        with:
+          appSourcePath: ${{ github.workspace }}
+          dockerfilePath: infra/docker/production/Dockerfile
+          acrName: ${{ vars.AZURE_ACR_NAME }}
+          containerAppName: ${{ vars.AZURE_CONTAINER_APP_NAME }}
+          resourceGroup: ${{ vars.AZURE_RESOURCE_GROUP }}
+          imageToBuild: ${{ vars.AZURE_ACR_NAME }}.azurecr.io/gennus-v1:${{ github.sha }}
+      - name: HTTPS smoke check
+        env:
+          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+          APP: ${{ vars.AZURE_CONTAINER_APP_NAME }}
+        run: |
+          set -euo pipefail
+          host="$(az containerapp show -g "$RG" -n "$APP" --query properties.configuration.ingress.fqdn -o tsv)"
+          test -n "$host"
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error "https://$host/up" > /dev/null; then
+              echo "Gennus V1 health OK: https://$host"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo >&2 'Azure health check failed; inspect Container App logs and rollback revision.'
+          exit 1
