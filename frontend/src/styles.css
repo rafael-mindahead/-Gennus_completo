@@ -85,6 +85,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; }
 .environment-status { color: var(--muted); font-size: 11px; display: flex; align-items: center; gap: 8px; }
 .environment-pulse { width: 7px; height: 7px; border-radius: 50%; background: #a997d6; }
 .topbar-avatar { width: 33px; height: 33px; border-radius: 50%; }
+.topbar-signout { border: 1px solid var(--line); background: #1d1b27; color: var(--muted); width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; }
+.topbar-signout:hover { background: var(--surface-hover); color: var(--text); }
 .topbar-alert { display: flex; align-items: center; justify-content: space-between; background: var(--red-bg); border-bottom: 1px solid #78414a; color: #ffc5c5; padding: 10px 50px; }
 .main-content { max-width: 1570px; margin: 0 auto; padding: 43px clamp(24px, 3.5vw, 56px) 54px; }
 .mobile-menu, .mobile-close, .sidebar-scrim { display: none; }
