@@ -31,6 +31,9 @@ export function StateBlock({ title, message, kind = 'empty', onRetry }: { title:
     {onRetry && <Button variant="secondary" onClick={onRetry}><RotateCcw size={16} /> Tentar novamente</Button>}
   </div>
 }
+export function Notice({ message, variant = 'success' }: { message: string | null | undefined; variant?: 'success' | 'error' }) {
+  return message ? <div role={variant === 'error' ? 'alert' : 'status'} className={'notice notice-' + variant}>{variant === 'error' ? <AlertCircle size={16} /> : <Check size={16} />}{message}</div> : null
+}
 export function InlineError({ message }: { message: string | undefined | null }) {
   return message ? <div role="alert" className="inline-error"><AlertCircle size={16} />{message}</div> : null
 }
