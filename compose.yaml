@@ -27,7 +27,7 @@ services:
     volumes:
       - ./frontend:/app
       - /app/node_modules
-    command: ["sh", "-c", "npm install --no-audit --no-fund && npm run build"]
+    command: ["sh", "-c", "npm install -g npm@11 && npm install --no-audit --no-fund && npm run build"]
     restart: "no"
 
   nginx:
