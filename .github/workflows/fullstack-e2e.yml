@@ -1,15 +1,8 @@
 name: Full-stack browser homologation
 
 on:
-  push:
-    branches: ['develop/gennus-2']
-    paths:
-      - 'frontend/**'
-      - 'backend/**'
-      - 'compose.yaml'
-      - 'infra/docker/**'
-      - '.github/workflows/fullstack-e2e.yml'
   pull_request:
+    branches: ['main']
     paths:
       - 'frontend/**'
       - 'backend/**'
@@ -17,6 +10,10 @@ on:
       - 'infra/docker/**'
       - '.github/workflows/fullstack-e2e.yml'
   workflow_dispatch:
+
+concurrency:
+  group: fullstack-e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -75,6 +72,13 @@ jobs:
           echo "GENNUS_E2E_ADMIN_PASSWORD=${E2E_PASS}" >> "${GITHUB_ENV}"
           docker compose --env-file backend/.env exec -T -e E2E_ADMIN_PASSWORD="${E2E_PASS}" app \
             php artisan tinker --execute='$user = \App\Models\User::create(["name" => "E2E Administrator", "email" => "e2e.admin@gennus.test", "password" => getenv("E2E_ADMIN_PASSWORD")]); $user->forceFill(["perfil" => "administrador"])->save();'
+      - name: Prepare writable Laravel runtime paths for PHP-FPM
+        run: |
+          docker compose --env-file backend/.env exec -T -u root app sh -c '
+            mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
+            chown -R www-data:www-data storage bootstrap/cache
+            chmod -R u+rwX,g+rwX storage bootstrap/cache
+          '
       - name: Build and expose the SPA through Nginx
         run: |
           set -euo pipefail
