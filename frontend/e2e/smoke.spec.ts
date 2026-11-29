@@ -11,7 +11,11 @@ test('login com sessão, dashboard agregado e catálogo real via contratos mocka
     ? route.fulfill({ json: { status: 'ok', data: { id: '1', nome: 'Pessoa Teste', email_corporativo: 'pessoa@example.test', perfil: 'operador', capacidades: ['produtos.visualizar', 'produtos.gravar', 'produtos.excluir'] } } })
     : route.fulfill({ status: 401, json: { status: 'nok', mensagem: 'Não autenticado', data: [] } }))
   await page.route('**/php/dashboard_resumo.php', route => route.fulfill({ json: { status: 'ok', data: { resumo: { produtos_ativos: 4, produtos_zerados: 1, fonte: 'produtos (MySQL)', atualizado_em: '2026-11-29T12:00:00Z' }, por_unidade: [{ unidade: 'un', total: 4, zerados: 1 }], por_categoria: [{ categoria: 'Teste', unidade: 'un', total: 4, zerados: 1 }] } } }))
-  await page.route('**/php/produtos_paginados.php**', route => route.fulfill({ json: { status: 'ok', data: { produtos: [{ id: '42', nome: 'Teclado', categoria: 'Periféricos', unidade: 'un', custo: '100.00', preco: '130.00', estoque: '10.000', codigo_barras: '0001234567890' }], paginacao: { pagina_atual: 1, por_pagina: 20, total: 1, ultima_pagina: 1 } } } }))
+  const catalogQueries: string[] = []
+  await page.route('**/php/produtos_paginados.php**', route => {
+    catalogQueries.push(route.request().url())
+    return route.fulfill({ json: { status: 'ok', data: { produtos: [{ id: '42', nome: 'Teclado', categoria: 'Periféricos', unidade: 'un', custo: '100.00', preco: '130.00', estoque: '10.000', codigo_barras: '0001234567890' }], paginacao: { pagina_atual: 1, por_pagina: 20, total: 1, ultima_pagina: 1 } } } })
+  })
   await page.goto('/login')
   await expect(page.getByRole('heading', { name: /Entre no seu workspace/i })).toBeVisible()
   await page.getByLabel('E-mail corporativo').fill('pessoa@example.test')
@@ -22,6 +26,11 @@ test('login com sessão, dashboard agregado e catálogo real via contratos mocka
   await page.getByRole('link', { name: 'Produtos', exact: true }).click()
   await expect(page.getByText('Teclado')).toBeVisible()
   await expect(page.getByText('0001234567890', { exact: false })).toBeVisible()
+  // Debounce real: digitar vários caracteres não deve gerar uma consulta por tecla.
+  await page.getByPlaceholder('Buscar nome ou código de barras...').pressSequentially('teclado', { delay: 25 })
+  await expect.poll(() => catalogQueries.filter(url => new URL(url).searchParams.has('q')).length).toBe(1)
+  const searches = catalogQueries.filter(url => new URL(url).searchParams.has('q'))
+  expect(new URL(searches[0]).searchParams.get('q')).toBe('teclado')
 })
 
 test('a tela de login mantém formulário utilizável em 360px', async ({ page }) => {
