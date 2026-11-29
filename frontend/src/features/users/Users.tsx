@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { ArrowRight, LockKeyhole, Plus, ShieldCheck, UnlockKeyhole, UsersRound } from 'lucide-react'
 import { ApiError, getStaff, setBlocked, setStaffRole, setStaffStatus } from '../../shared/api'
-import { Badge, Button, ConfirmDialog, Notice, PageHeader, Pager, Panel, StateBlock } from '../../shared/ui'
+import { Badge, ConfirmDialog, Notice, PageHeader, Pager, Panel, StateBlock } from '../../shared/ui'
 import { useAuth } from '../auth/AuthContext'
 import type { Staff } from '../../shared/types'
 
