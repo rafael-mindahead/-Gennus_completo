@@ -363,7 +363,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; }
   .environment-status { display: none; }
   .page-header { margin-bottom: 24px; }
   .dashboard-hero { min-height: 226px; padding: 28px; }
-  .hero-visual { inset-left: 55%; opacity: .7; }
+  .hero-visual { left: 55%; opacity: .7; }
   .login-layout { display: block; }
   .login-art { display: none; }
   .login-form-side { min-height: 100vh; padding: 30px 32px 22px; }
