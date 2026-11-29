@@ -40,7 +40,11 @@ export default function ProductForm() {
   const [error, setError] = useState('')
   const productQuery = useQuery({ queryKey: ['product', id], queryFn: () => getProduct(id!), enabled: editing })
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: blank, mode: 'onBlur' })
-  const { register, reset, setValue, formState: { errors } } = form
+  const { register, reset, setValue, formState: { errors, isDirty } } = form
+  // Normalizar no estado do RHF também: enviar com Enter não depende do onBlur.
+  const costField = register('custo', { setValueAs: canonical })
+  const priceField = register('preco', { setValueAs: canonical })
+  const stockField = register('estoque', { setValueAs: canonical })
 
   useEffect(() => {
     if (productQuery.data) {
@@ -68,10 +72,28 @@ export default function ProductForm() {
       setError(reason instanceof ApiError ? reason.message : 'Operação não confirmada. Reconsulte o catálogo antes de repetir.')
     },
   })
+  useEffect(() => {
+    function confirmLeave(event: BeforeUnloadEvent) {
+      if (!isDirty || mutation.isPending) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', confirmLeave)
+    return () => window.removeEventListener('beforeunload', confirmLeave)
+  }, [isDirty, mutation.isPending])
+
+  function leaveForm() {
+    if (!isDirty || window.confirm('Existem alterações não salvas. Deseja sair mesmo assim?')) {
+      navigate('/produtos')
+    }
+  }
+
   if (!editing && !canWrite) return <StateBlock kind="denied" title="Acesso restrito" message="Sua conta não tem permissão para cadastrar produtos." />
 
   return <div className="page-fade">
-    <Link to="/produtos" className="back-link"><ArrowLeft size={17} /> Voltar ao catálogo</Link>
+    <Link to="/produtos" className="back-link" onClick={event => {
+      if (isDirty && !window.confirm('Existem alterações não salvas. Deseja sair mesmo assim?')) event.preventDefault()
+    }}><ArrowLeft size={17} /> Voltar ao catálogo</Link>
     <PageHeader overline={editing ? 'CATÁLOGO / DETALHE' : 'CATÁLOGO / CADASTRO'} title={editing ? 'Detalhe do produto' : 'Novo produto'} description={editing ? 'Atualize o cadastro sem interferir nas movimentações de estoque.' : 'Adicione um produto à operação com as validações oficiais do Laravel.'} />
     {editing && productQuery.isPending ? <StateBlock kind="loading" title="Consultando produto" message="Buscando cadastro e saldo oficial." /> :
       editing && (productQuery.isError || !productQuery.data) ? <StateBlock kind="error" title="Não foi possível consultar" message={productQuery.error instanceof Error ? productQuery.error.message : 'Produto indisponível'} onRetry={() => void productQuery.refetch()} /> :
@@ -83,13 +105,13 @@ export default function ProductForm() {
               <Field label="Nome do produto" id="nome" placeholder="Ex.: Teclado mecânico" maxLength={120} disabled={!canWrite} {...register('nome')} error={errors.nome?.message} className="field-wide" />
               <Field label="Categoria" id="categoria" placeholder="Ex.: Periféricos" maxLength={120} disabled={!canWrite} {...register('categoria')} error={errors.categoria?.message} />
               <div className="field"><label htmlFor="unidade">Unidade de medida</label><select id="unidade" aria-invalid={!!errors.unidade} disabled={!canWrite || editing} {...register('unidade')}><option value="un">Unidade (un)</option><option value="kg">Quilograma (kg)</option><option value="L">Litro (L)</option></select>{errors.unidade && <span className="field-error">{errors.unidade.message}</span>}</div>
-              {canWrite && <Field label="Custo (R$)" id="custo" type="text" inputMode="decimal" placeholder="0,00" disabled={!canWrite} {...register('custo')} onBlur={e => setValue('custo', canonical(e.target.value), { shouldValidate: true })} error={errors.custo?.message} />}
-              {canWrite && <Field label="Preço de venda (R$)" id="preco" type="text" inputMode="decimal" placeholder="0,00" disabled={!canWrite} {...register('preco')} onBlur={e => setValue('preco', canonical(e.target.value), { shouldValidate: true })} error={errors.preco?.message} />}
+              {canWrite && <Field label="Custo (R$)" id="custo" type="text" inputMode="decimal" placeholder="0,00" disabled={!canWrite} {...costField} onBlur={e => { void costField.onBlur(e); setValue('custo', canonical(e.target.value), { shouldValidate: true }) }} error={errors.custo?.message} />}
+              {canWrite && <Field label="Preço de venda (R$)" id="preco" type="text" inputMode="decimal" placeholder="0,00" disabled={!canWrite} {...priceField} onBlur={e => { void priceField.onBlur(e); setValue('preco', canonical(e.target.value), { shouldValidate: true }) }} error={errors.preco?.message} />}
               <Field label="Código de barras" id="codigo_barras" type="text" inputMode="numeric" placeholder="Ex.: 0789000012345" disabled={!canWrite} {...register('codigo_barras')} error={errors.codigo_barras?.message} hint="Campo textual; zeros iniciais são preservados." />
-              <Field label={editing ? 'Estoque oficial (somente leitura)' : 'Estoque inicial'} id="estoque" type="text" inputMode="decimal" placeholder="0,000" readOnly={editing} disabled={!canWrite} {...register('estoque')} onBlur={e => { if (!editing) setValue('estoque', canonical(e.target.value), { shouldValidate: true }) }} error={errors.estoque?.message} />
+              <Field label={editing ? 'Estoque oficial (somente leitura)' : 'Estoque inicial'} id="estoque" type="text" inputMode="decimal" placeholder="0,000" readOnly={editing} disabled={!canWrite} {...stockField} onBlur={e => { void stockField.onBlur(e); if (!editing) setValue('estoque', canonical(e.target.value), { shouldValidate: true }) }} error={errors.estoque?.message} />
             </div>
             <InlineError message={error} />
-            {canWrite && <div className="form-actions"><Button variant="secondary" type="button" onClick={() => navigate('/produtos')}>Cancelar</Button><Button busy={mutation.isPending} type="submit"><Save size={17}/>{editing ? 'Salvar alterações' : 'Cadastrar produto'}</Button></div>}
+            {canWrite && <div className="form-actions"><Button variant="secondary" type="button" onClick={leaveForm}>Cancelar</Button><Button busy={mutation.isPending} type="submit"><Save size={17}/>{editing ? 'Salvar alterações' : 'Cadastrar produto'}</Button></div>}
           </form>
         </Panel>
         <aside className="form-sidebar">
