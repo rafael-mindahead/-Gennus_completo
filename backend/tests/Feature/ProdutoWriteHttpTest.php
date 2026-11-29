@@ -8,7 +8,6 @@ use Tests\TestCase;
 class ProdutoWriteHttpTest extends TestCase
 {
     use RefreshDatabase;
-
     private function autenticar(): void
     {
         $usuario = User::create([
@@ -17,9 +16,17 @@ class ProdutoWriteHttpTest extends TestCase
             'password' => 'SenhaSegura123'
         ]);
 
-        $this->actingAs($usuario);
-    }
+        $usuario->forceFill([
+            'perfil' => 'administrador'
+        ])->save();
 
+        $this->assertSame(
+            'administrador',
+            $usuario->fresh()->perfil
+        );
+
+        $this->actingAs($usuario->fresh());
+    }
     private function dados(): array
     {
         return [
@@ -127,5 +134,46 @@ class ProdutoWriteHttpTest extends TestCase
             '/php/produto_alterar.php?id=999999',
             $this->dados()
         )->assertNotFound();
+    }
+    public function test_cadastra_produto_com_codigo_barras_http(): void
+    {
+        $this->autenticar();
+
+        $dados = $this->dados();
+        $dados['codigo_barras'] = '07891234567890';
+
+        $this->postJson(
+            '/php/produto_novo.php',
+            $dados
+        )
+            ->assertCreated()
+            ->assertJsonPath('status', 'ok')
+            ->assertJsonPath(
+                'data.codigo_barras',
+                '07891234567890'
+            );
+
+        $this->assertDatabaseHas('produtos', [
+            'codigo_barras' => '07891234567890'
+        ]);
+    }
+    public function test_usuario_comum_nao_pode_criar_produto(): void
+    {
+        $usuario = User::create([
+            'name' => 'Usuario Comum',
+            'email' => 'comum@gennus.test',
+            'password' => 'SenhaSegura123'
+        ]);
+
+        $this->actingAs($usuario);
+
+        $this->postJson(
+            '/php/produto_novo.php',
+            $this->dados()
+        )->assertForbidden();
+
+        $this->assertDatabaseMissing('produtos', [
+            'nome' => 'Mouse Gamer'
+        ]);
     }
 }

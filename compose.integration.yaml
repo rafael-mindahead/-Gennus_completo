@@ -1,0 +1,48 @@
+
+services:
+  app_integration:
+    profiles: ["integration"]
+
+    build:
+      context: .
+      dockerfile: infra/docker/php/Dockerfile
+
+    working_dir: /var/www/backend
+
+    volumes:
+      - ./backend:/var/www/backend
+
+    env_file:
+      - ./backend/.env
+
+    environment:
+      APP_ENV: testing
+      APP_DEBUG: "false"
+
+      DB_CONNECTION: mysql
+      DB_HOST: db_test
+      DB_PORT: "3306"
+      DB_DATABASE: gennus_test
+      DB_USERNAME: gennus_test
+      DB_URL: ""
+
+      SESSION_DRIVER: array
+      CACHE_STORE: array
+      QUEUE_CONNECTION: sync
+
+    depends_on:
+      db_test:
+        condition: service_healthy
+
+    command:
+      - php
+      - artisan
+      - serve
+      - --no-reload
+      - --host=0.0.0.0
+      - --port=8000
+
+    ports:
+      - "127.0.0.1:8083:8000"
+
+    restart: "no"
