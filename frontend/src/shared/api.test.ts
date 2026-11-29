@@ -77,4 +77,30 @@ describe('contratos HTTP', () => {
     ])
   })
 
+  it('descarta CSRF de sessão expirada antes do novo login', async () => {
+    let issued = 0
+    const loginTokens: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (path: string, options?: RequestInit) => {
+      if (path === '/php/csrf.php') return ok({ csrf_token: 'token-' + (++issued) })
+      if (path === '/php/usuario_login.php') {
+        loginTokens.push(new Headers(options?.headers).get('X-CSRF-TOKEN') ?? '')
+        return ok({ id: '1' })
+      }
+      if (path === '/php/produto_novo.php') return ok({})
+      if (path === '/php/produto_get.php') {
+        return new Response(JSON.stringify({ status: 'nok', data: [] }), { status: 401 })
+      }
+      throw new Error('Rota inesperada: ' + path)
+    }))
+    await login({ email: 'admin@example.test', senha: 'senha-de-teste' })
+    await createProduct({
+      nome: 'Produto', categoria: '', unidade: 'un',
+      custo: '1.00', preco: '2.00', estoque: '0.000', codigo_barras: '',
+    })
+    await expect(request('/php/produto_get.php')).rejects.toMatchObject({ status: 401 })
+    await login({ email: 'admin@example.test', senha: 'senha-de-teste' })
+    expect(issued).toBe(3)
+    expect(loginTokens).toEqual(['token-1', 'token-3'])
+  })
+
 })

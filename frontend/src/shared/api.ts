@@ -50,8 +50,12 @@ export async function request<T>(path: string, options: { method?: 'GET' | 'POST
     try { await readCsrf(true) } catch { /* próxima ação poderá obter um novo token */ }
     throw new ApiError(419, 'Sessão de segurança expirada. A ação não foi confirmada; revise e envie novamente.')
   }
-  if (response.status === 401 && path !== '/php/usuario_login.php' && path !== '/php/valida_sessao.php') {
-    window.dispatchEvent(new Event('gennus:unauthorized'))
+  if (response.status === 401) {
+    // Uma sessão expirada não pode reutilizar o CSRF da sessão anterior no próximo login.
+    csrfToken = null
+    if (path !== '/php/usuario_login.php' && path !== '/php/valida_sessao.php') {
+      window.dispatchEvent(new Event('gennus:unauthorized'))
+    }
   }
   if (!response.ok || !payload || payload.status !== 'ok') {
     const generic = response.status === 401 ? 'Não autenticado ou sessão expirada.'
