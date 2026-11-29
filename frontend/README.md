@@ -26,7 +26,7 @@ Com Laravel e Nginx ativos:
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -64,11 +64,14 @@ Login/logout, sessão, dashboard com agregados do Laravel, catálogo paginado, c
 
 O cliente utiliza cookies `same-origin` e `X-CSRF-TOKEN`. **Após login, o token CSRF anônimo é descartado** e um novo token é obtido antes da próxima mutação. Falhas 419 não disparam reenvio automático. O navegador nunca usa o token interno do Go Worker.
 
+## Proteção de alterações não salvas
+Nos formulários de produto e funcionário, a navegação interna (menu, links, cancelar e histórico do navegador) é interceptada enquanto houver dados não salvos. A pessoa pode permanecer no formulário ou confirmar o descarte. O navegador continua emitindo seu aviso nativo ao recarregar/fechar a aba. Logout confirmado e sessão expirada não são bloqueados. O comportamento é coberto por testes E2E mockados.
+
+O `frontend/package-lock.json` está versionado; o CI instala exatamente as dependências travadas via `npm ci`. Atualizações devem ser revisadas e regenerar o lockfile conscientemente.
+
 ## Limitações antes da homologação
-- **Dependências reproduzíveis:** gerar e versionar o `package-lock.json` com `npm install` no ambiente com acesso ao registry e depois trocar o workflow para `npm ci`. Enquanto o lockfile não estiver no Git, o build ainda não é determinístico.
 - **Validação em escala:** executar benchmark com 10 mil produtos, analisar `EXPLAIN` das consultas `LIKE`, tempos de resposta e Web Vitals. Ainda não há resultados certificados.
 - **Acessibilidade e navegadores:** auditar WCAG 2.2 AA e Chrome, Firefox, Safari em 360/768/1024/1440 px.
-- **Formulários:** confirmação de saída via botões locais e aviso ao recarregar/fechar; o bloqueio completo de toda navegação interna ainda requer integração de guarda de rota.
 - **Escopo futuro:** arquivados, auditoria, histórico de estoque, ajustes manuais, vendas e financeiro dependem de contratos P1/P2.
 
 Referências: `frontend/PRODUCT.md`, `frontend/DESIGN.md` e `docs/DESIGN_SYSTEM.md`.

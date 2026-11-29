@@ -68,3 +68,40 @@ test('perfil leitor não recebe ações administrativas nem preços comerciais',
   await page.goto('/usuarios')
   await expect(page.getByText('Acesso restrito')).toBeVisible()
 })
+
+test('cadastro de produto bloqueia saída por navegação interna enquanto houver alterações', async ({ page }) => {
+  await page.route('**/php/valida_sessao.php', route => route.fulfill({
+    json: { status: 'ok', data: { id: '1', nome: 'Gestor Teste',
+      email_corporativo: 'gestor@example.test', perfil: 'administrador',
+      capacidades: ['produtos.visualizar', 'produtos.gravar', 'usuarios.gerenciar', 'usuarios.criar'] } },
+  }))
+  await page.goto('/produtos/novo')
+  await page.getByLabel('Nome do produto').fill('Produto ainda não salvo')
+  await page.getByRole('link', { name: 'Visão geral' }).click()
+  const confirm = page.getByRole('dialog')
+  await expect(confirm).toBeVisible()
+  await expect(page).toHaveURL(/\/produtos\/novo$/)
+  await confirm.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(page.getByLabel('Nome do produto')).toHaveValue('Produto ainda não salvo')
+  await page.getByRole('link', { name: 'Visão geral' }).click()
+  await confirm.getByRole('button', { name: 'Confirmar' }).click()
+  await expect(page).toHaveURL(/\/dashboard$/)
+})
+
+test('cadastro de funcionário bloqueia saída com dados não salvos', async ({ page }) => {
+  await page.route('**/php/valida_sessao.php', route => route.fulfill({
+    json: { status: 'ok', data: { id: '1', nome: 'Gestor Teste',
+      email_corporativo: 'gestor@example.test', perfil: 'administrador',
+      capacidades: ['produtos.visualizar', 'produtos.gravar', 'usuarios.gerenciar', 'usuarios.criar'] } },
+  }))
+  await page.goto('/usuarios/novo')
+  await page.getByLabel('Nome', { exact: true }).fill('Novo colega')
+  await page.getByRole('link', { name: 'Minha conta' }).click()
+  const confirm = page.getByRole('dialog')
+  await expect(confirm).toBeVisible()
+  await confirm.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(page.getByLabel('Nome', { exact: true })).toHaveValue('Novo colega')
+  await page.getByRole('link', { name: 'Minha conta' }).click()
+  await confirm.getByRole('button', { name: 'Confirmar' }).click()
+  await expect(page).toHaveURL(/\/conta$/)
+})

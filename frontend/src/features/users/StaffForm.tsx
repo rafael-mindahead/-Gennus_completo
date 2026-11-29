@@ -6,7 +6,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { ArrowLeft, KeyRound, Save, ShieldCheck, UserPlus } from 'lucide-react'
 import { ApiError, createStaff } from '../../shared/api'
-import { Button, Field, InlineError, PageHeader, Panel } from '../../shared/ui'
+import { Button, ConfirmDialog, Field, InlineError, PageHeader, Panel } from '../../shared/ui'
+import { useUnsavedNavigation } from '../../shared/useUnsavedNavigation'
 
 const schema = z.object({
   nome: z.string().trim().min(1, 'Nome obrigatório.').max(120),
@@ -31,6 +32,7 @@ export default function StaffForm() {
     onSuccess: async () => { await client.invalidateQueries({ queryKey: ['staff'] }); navigate('/usuarios', { replace: true }) },
     onError: (reason) => setError(reason instanceof ApiError ? reason.message : 'Cadastro não confirmado; verifique a lista antes de repetir.'),
   })
+  const navigation = useUnsavedNavigation(isDirty && !mutation.isPending && !mutation.isSuccess)
   useEffect(() => {
     function confirmLeave(event: BeforeUnloadEvent) {
       if (!isDirty || mutation.isPending) return
@@ -42,15 +44,11 @@ export default function StaffForm() {
   }, [isDirty, mutation.isPending])
 
   function leaveForm() {
-    if (!isDirty || window.confirm('Existem alterações não salvas. Deseja sair mesmo assim?')) {
-      navigate('/usuarios')
-    }
+    navigate('/usuarios')
   }
 
   return <div className="page-fade">
-    <Link to="/usuarios" className="back-link" onClick={event => {
-      if (isDirty && !window.confirm('Existem alterações não salvas. Deseja sair mesmo assim?')) event.preventDefault()
-    }}><ArrowLeft size={17}/> Voltar à equipe</Link>
+    <Link to="/usuarios" className="back-link"><ArrowLeft size={17}/> Voltar à equipe</Link>
     <PageHeader overline="ADMINISTRAÇÃO / CONVITE INTERNO" title="Novo funcionário" description="Crie uma conta corporativa com as permissões adequadas." />
     <div className="form-layout">
       <Panel className="form-panel">
@@ -73,5 +71,6 @@ export default function StaffForm() {
         <div className="security-note"><ShieldCheck size={18}/><p>A senha não será salva no navegador nem exibida em listagens. O servidor aplica as regras finais de autenticação e controle de acesso.</p></div>
       </aside>
     </div>
+    <ConfirmDialog open={navigation.blocked} title="Descartar alterações não salvas?" message="Os dados digitados serão perdidos se você sair desta página." onCancel={navigation.cancel} onConfirm={navigation.proceed} destructive />
   </div>
 }

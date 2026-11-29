@@ -7,7 +7,8 @@ import { z } from 'zod'
 import { ArrowLeft, ArrowRight, Barcode, FilePenLine, PackagePlus, Save, ShieldCheck } from 'lucide-react'
 import { ApiError, createProduct, getProduct, updateProduct } from '../../shared/api'
 import { decimal } from '../../shared/format'
-import { Badge, Button, Field, InlineError, PageHeader, Panel, StateBlock } from '../../shared/ui'
+import { Badge, Button, ConfirmDialog, Field, InlineError, PageHeader, Panel, StateBlock } from '../../shared/ui'
+import { useUnsavedNavigation } from '../../shared/useUnsavedNavigation'
 import { useAuth } from '../auth/AuthContext'
 
 const money = /^\d{1,10}(\.\d{1,2})?$/
@@ -72,6 +73,7 @@ export default function ProductForm() {
       setError(reason instanceof ApiError ? reason.message : 'Operação não confirmada. Reconsulte o catálogo antes de repetir.')
     },
   })
+  const navigation = useUnsavedNavigation(isDirty && !mutation.isPending && !mutation.isSuccess)
   useEffect(() => {
     function confirmLeave(event: BeforeUnloadEvent) {
       if (!isDirty || mutation.isPending) return
@@ -83,17 +85,13 @@ export default function ProductForm() {
   }, [isDirty, mutation.isPending])
 
   function leaveForm() {
-    if (!isDirty || window.confirm('Existem alterações não salvas. Deseja sair mesmo assim?')) {
-      navigate('/produtos')
-    }
+    navigate('/produtos')
   }
 
   if (!editing && !canWrite) return <StateBlock kind="denied" title="Acesso restrito" message="Sua conta não tem permissão para cadastrar produtos." />
 
   return <div className="page-fade">
-    <Link to="/produtos" className="back-link" onClick={event => {
-      if (isDirty && !window.confirm('Existem alterações não salvas. Deseja sair mesmo assim?')) event.preventDefault()
-    }}><ArrowLeft size={17} /> Voltar ao catálogo</Link>
+    <Link to="/produtos" className="back-link"><ArrowLeft size={17} /> Voltar ao catálogo</Link>
     <PageHeader overline={editing ? 'CATÁLOGO / DETALHE' : 'CATÁLOGO / CADASTRO'} title={editing ? 'Detalhe do produto' : 'Novo produto'} description={editing ? 'Atualize o cadastro sem interferir nas movimentações de estoque.' : 'Adicione um produto à operação com as validações oficiais do Laravel.'} />
     {editing && productQuery.isPending ? <StateBlock kind="loading" title="Consultando produto" message="Buscando cadastro e saldo oficial." /> :
       editing && (productQuery.isError || !productQuery.data) ? <StateBlock kind="error" title="Não foi possível consultar" message={productQuery.error instanceof Error ? productQuery.error.message : 'Produto indisponível'} onRetry={() => void productQuery.refetch()} /> :
@@ -122,5 +120,6 @@ export default function ProductForm() {
         </aside>
       </div>
     }
+    <ConfirmDialog open={navigation.blocked} title="Descartar alterações não salvas?" message="Os dados digitados serão perdidos se você sair desta página." onCancel={navigation.cancel} onConfirm={navigation.proceed} destructive />
   </div>
 }
