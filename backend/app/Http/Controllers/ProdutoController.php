@@ -13,6 +13,7 @@ use App\Modules\Produtos\Actions\RestoreProduto;
 use DomainException;
 use App\Models\Produto;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Gate;
 
 
 
@@ -45,7 +46,12 @@ final class ProdutoController extends Controller
         return response()->json([
             'status' => 'ok',
             'mensagem' => 'Consulta realizada com sucesso',
-            'data' => $produtos
+            'data' => $produtos->map(fn (Produto $item): array =>
+                self::serializarProduto(
+                    $item,
+                    Gate::forUser(request()->user())->allows('produtos.gravar')
+                )
+            )->all()
         ]);
     }
     public function store(Request $request, CreateProduto $action): JsonResponse
@@ -55,7 +61,7 @@ final class ProdutoController extends Controller
             return response()->json([
                 'status' => 'ok',
                 'mensagem' => 'Produto cadastrado com sucesso',
-                'data' => $produto
+                'data' => self::serializarProduto($produto)
             ], 201);
         } catch (ValidationException $e){
             return $this->erro(
@@ -81,7 +87,7 @@ final class ProdutoController extends Controller
             return response()->json([
                 'status' => 'ok',
                 'mensagem' => 'Produto atualizado com sucesso',
-                'data' => $produto
+                'data' => self::serializarProduto($produto)
             ], 200);
         } catch (ModelNotFoundException $e){
             return response()->json([
@@ -121,7 +127,7 @@ final class ProdutoController extends Controller
             return response()->json([
                 'status' => 'ok',
                 'mensagem' => 'Produto restaurado com sucesso',
-                'data' => $produto,
+                'data' => self::serializarProduto($produto),
             ]);
         } catch (ValidationException $e){
             return $this->erro($e->errors()?collect($e->errors())->flatten()->first() : 'Dados invalidos.', 422);
@@ -176,7 +182,10 @@ final class ProdutoController extends Controller
             'mensagem' => 'Consulta paginada realizada com sucesso',
             'data' => [
                 'produtos' => $pagina->getCollection()
-                    ->map(fn (Produto $item): array => self::serializarProduto($item))
+                    ->map(fn (Produto $item): array => self::serializarProduto(
+                        $item,
+                        Gate::forUser($request->user())->allows('produtos.gravar')
+                    ))
                     ->all(),
                 'paginacao' => [
                     'pagina_atual' => $pagina->currentPage(),
@@ -238,20 +247,23 @@ final class ProdutoController extends Controller
         ])->header('Cache-Control', 'private, no-store');
     }
 
-    private static function serializarProduto(Produto $item): array
+    private static function serializarProduto(Produto $item, bool $comercial = true): array
     {
-        return [
+        $dados = [
             'id' => (string)$item->getKey(),
             'nome' => $item->nome,
             'categoria' => $item->categoria,
             'unidade' => $item->unidade,
-            'custo' => (string)$item->custo,
-            'preco' => (string)$item->preco,
             'estoque' => (string)$item->estoque,
             'codigo_barras' => $item->codigo_barras,
             'created_at' => $item->created_at?->toIso8601String(),
             'updated_at' => $item->updated_at?->toIso8601String(),
         ];
+        if ($comercial) {
+            $dados['custo'] = (string)$item->custo;
+            $dados['preco'] = (string)$item->preco;
+        }
+        return $dados;
     }
 
     private function validarId(Request $request): int
