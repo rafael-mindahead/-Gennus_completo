@@ -76,6 +76,8 @@ export async function getSession(): Promise<Session> {
 export async function login(values: { email: string; senha: string }): Promise<void> {
   await readCsrf()
   await request('/php/usuario_login.php', { method: 'POST', body: values })
+  // O Laravel regenera o token CSRF ao autenticar; não reutilizar o token anônimo.
+  csrfToken = null
 }
 export async function logout(): Promise<void> {
   await request('/php/cliente_logoff.php', { method: 'POST' })
