@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, getProducts, getSession, request } from './api'
+import { ApiError, createProduct, getProducts, getSession, login, logout, request } from './api'
 
 const ok = (data: unknown, status = 200) => new Response(JSON.stringify({ status: 'ok', data }), { status, headers: { 'Content-Type': 'application/json' } })
 
@@ -41,4 +41,40 @@ describe('contratos HTTP', () => {
       expect((error as ApiError).message).toMatch(/Não foi possível confirmar/)
     }
   })
+
+  it('renova CSRF após login e usa o novo token para escrita e logout', async () => {
+    const tokens: string[] = []
+    const requests: string[] = []
+    let issued = 0
+    vi.stubGlobal('fetch', vi.fn(async (path: string, options?: RequestInit) => {
+      requests.push(path)
+      if (path === '/php/csrf.php') return ok({ csrf_token: 'token-' + (++issued) })
+      const token = new Headers(options?.headers).get('X-CSRF-TOKEN')
+      tokens.push(token ?? '')
+      if (path === '/php/usuario_login.php') {
+        if (token !== 'token-1') return new Response(null, { status: 419 })
+        return ok({ id: '1' })
+      }
+      if (path === '/php/produto_novo.php' || path === '/php/cliente_logoff.php') {
+        if (token !== 'token-2') return new Response(null, { status: 419 })
+        return ok({})
+      }
+      throw new Error('Rota inesperada: ' + path)
+    }))
+
+    await login({ email: 'gestor@gennus.test', senha: 'senha-de-teste' })
+    await createProduct({
+      nome: 'Produto de teste', categoria: '', unidade: 'un',
+      custo: '10.00', preco: '12.00', estoque: '1.000', codigo_barras: '',
+    })
+    await logout()
+
+    expect(issued).toBe(2)
+    expect(tokens).toEqual(['token-1', 'token-2', 'token-2'])
+    expect(requests).toEqual([
+      '/php/csrf.php', '/php/usuario_login.php',
+      '/php/csrf.php', '/php/produto_novo.php', '/php/cliente_logoff.php',
+    ])
+  })
+
 })
