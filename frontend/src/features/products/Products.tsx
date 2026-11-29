@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 import { ArrowDownUp, ArrowRight, Package, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { ApiError, archiveProduct, getProducts } from '../../shared/api'
 import { currency, decimal } from '../../shared/format'
-import { Badge, Button, ConfirmDialog, Notice, PageHeader, Pager, Panel, StateBlock } from '../../shared/ui'
+import { Badge, ConfirmDialog, Notice, PageHeader, Pager, Panel, StateBlock } from '../../shared/ui'
 import { useAuth } from '../auth/AuthContext'
 import type { Product, ProductFilters } from '../../shared/types'
 
