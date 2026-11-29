@@ -27,7 +27,7 @@ export default function StaffForm() {
     defaultValues: { nome: '', sobrenome: '', email_corporativo: '', senha: '', confirmar_senha: '', perfil: 'leitor' },
   })
   const mutation = useMutation({
-    mutationFn: ({ confirmar_senha: _confirmation, ...input }: Values) => createStaff(input),
+    mutationFn: (values: Values) => createStaff({ nome: values.nome, sobrenome: values.sobrenome, email_corporativo: values.email_corporativo, senha: values.senha, perfil: values.perfil }),
     onSuccess: async () => { await client.invalidateQueries({ queryKey: ['staff'] }); navigate('/usuarios', { replace: true }) },
     onError: (reason) => setError(reason instanceof ApiError ? reason.message : 'Cadastro não confirmado; verifique a lista antes de repetir.'),
   })
