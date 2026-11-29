@@ -1,54 +1,74 @@
 # Gennus 2.0 · Frontend React
 
-Implementação da ERS frontend v0.2 na branch \`develop/gennus-2\`, preservando a \`main\`.
+Frontend operacional baseado na **ERS v0.2**, em desenvolvimento na branch `develop/gennus-2`. A `main` permanece independente até a homologação.
 
 ## Stack
-React 19, TypeScript strict, Vite 8, React Router 7, TanStack Query 5, React Hook Form + Zod, ícones Lucide e tokens CSS do Gennus. Sem dashboards fictícios.
+React 19, TypeScript strict, Vite 8, React Router 7, TanStack Query 5, React Hook Form + Zod, Lucide e tokens CSS próprios do Gennus.
 
 ## Iniciar com Docker Compose
-Na raiz do repositório, configure \`backend/.env\` conforme README principal e execute:
-\`\`\`bash
-docker compose --env-file backend/.env up -d --build
-\`\`\`
-O serviço \`frontend\` instala dependências e executa \`npm run build\`; o Nginx serve \`frontend/dist\` na porta \`http://localhost:8082\`. Para reconstruir somente a UI:
-\`\`\`bash
-docker compose --env-file backend/.env run --rm frontend
-\`\`\`
-Nunca versionar o \`.env\`, \`dist/\` ou \`node_modules/\`.
+Na raiz do repositório, com `backend/.env` configurado:
 
-## Desenvolvimento no Mac
-Com o Laravel/Nginx da stack rodando:
-\`\`\`bash
+```bash
+docker compose --env-file backend/.env up -d --build
+docker compose --env-file backend/.env exec app php artisan migrate
+```
+
+O Compose compila o frontend e o Nginx disponibiliza `http://localhost:8082`. Para reconstruir somente a UI:
+
+```bash
+docker compose --env-file backend/.env run --rm frontend
+```
+
+Não use `docker compose down -v` no banco que deseja preservar. Nunca versione `backend/.env`, `dist/` ou `node_modules/`.
+
+## Desenvolvimento local no Mac
+Com Laravel e Nginx ativos:
+
+```bash
 cd frontend
 npm install
 npm run dev
-\`\`\`
-Abra \`http://localhost:5173\`. Vite redireciona \`/php/*\` para \`http://localhost:8082\`. O navegador usa cookies da sessão no mesmo domínio do Vite graças ao proxy.
+```
 
-## Validações
-\`\`\`bash
+Acesse `http://localhost:5173`. O proxy do Vite encaminha `/php/*` ao Laravel em `http://localhost:8082`.
+
+## Qualidade
+```bash
 npm run lint
 npm run typecheck
 npm run test
 npm run build
 npx playwright install chromium
 npm run test:e2e
-\`\`\`
-A instalação de dependências gera \`package-lock.json\`: recomenda-se versioná-lo após validação no ambiente com rede para builds determinísticos.
+```
 
-## Rotas implementadas
-\`/login\`, \`/dashboard\`, \`/produtos\`, \`/produtos/novo\`, \`/produtos/:id\`, \`/usuarios\`, \`/usuarios/novo\`, \`/conta\` e tratamento de URLs desconhecidas. Os módulos P1/P2 aparecem somente como roadmap desabilitado.
+Os testes padrão do Playwright usam **mocks** de contrato, portanto não demonstram integração com MySQL.
 
-## Endpoints
-- \`GET /php/csrf.php\`, \`POST /php/usuario_login.php\`, \`GET /php/valida_sessao.php\`, \`POST /php/cliente_logoff.php\`
-- \`GET /php/dashboard_resumo.php\` (B12, novo)
-- \`GET /php/produtos_paginados.php\` (B08, novo)
-- \`GET /php/produto_get.php?id=\`, \`POST /php/produto_novo.php\`, \`POST /php/produto_alterar.php?id=\`, \`POST /php/produto_excluir.php?id=\`
-- \`GET /php/usuarios_get.php\` e POSTs administrativos existentes.
+### Teste E2E com Laravel real (opt-in)
+Com a stack em execução e uma conta administradora de **ambiente local de testes**, configure as variáveis de ambiente de forma privada:
 
-O cliente HTTP envia \`Accept: application/json\`, usa cookies de sessão same-origin e \`X-CSRF-TOKEN\` nas mutações. Em 419 obtém token novo, mas não reenviará operações automaticamente. O frontend não chama o endpoint interno de estoque.
+- `GENNUS_E2E_BASE_URL=http://127.0.0.1:8082`
+- `GENNUS_E2E_ADMIN_EMAIL`
+- `GENNUS_E2E_ADMIN_PASSWORD`
 
-## Limitações para homologação
-A política definitiva de visibilidade de custo/preço depende de decisão de negócio; a implementação oculta esses campos de leitores. A lista de arquivados, histórico de estoque, auditoria e ajustes manuais requerem APIs P1. Testar com 10 mil produtos, 3 navegadores, WCAG 2.2 AA e CI real antes de declarar pronta para produção.
+Então execute `npm run test:e2e -- --grep "login e logout reais"`. Sem essas variáveis, o teste real é ignorado pelo Playwright. Não inclua credenciais no código, em logs, em capturas de tela ou em commits. Esse cenário cobre login, capacidades da sessão e logout com renovação de CSRF; não substitui testes de escrita no banco isolado.
 
-Referências: \`frontend/PRODUCT.md\`, \`frontend/DESIGN.md\`, \`docs/DESIGN_SYSTEM.md\`.
+## Funcionalidades V1
+Login/logout, sessão, dashboard com agregados do Laravel, catálogo paginado, cadastro/edição/arquivamento de produtos, consulta de saldo, gestão de usuários autorizada, dados da conta e estados de carregamento/falha.
+
+### Contratos HTTP
+- Sessão: `GET /php/csrf.php`, `POST /php/usuario_login.php`, `GET /php/valida_sessao.php`, `POST /php/cliente_logoff.php`
+- Dashboard: `GET /php/dashboard_resumo.php`
+- Catálogo: `GET /php/produtos_paginados.php`, além de consultas e mutações `/php/produto_*.php`
+- Gestão de usuários: `GET /php/usuarios_get.php` e POSTs administrativos existentes
+
+O cliente utiliza cookies `same-origin` e `X-CSRF-TOKEN`. **Após login, o token CSRF anônimo é descartado** e um novo token é obtido antes da próxima mutação. Falhas 419 não disparam reenvio automático. O navegador nunca usa o token interno do Go Worker.
+
+## Limitações antes da homologação
+- **Dependências reproduzíveis:** gerar e versionar o `package-lock.json` com `npm install` no ambiente com acesso ao registry e depois trocar o workflow para `npm ci`. Enquanto o lockfile não estiver no Git, o build ainda não é determinístico.
+- **Validação em escala:** executar benchmark com 10 mil produtos, analisar `EXPLAIN` das consultas `LIKE`, tempos de resposta e Web Vitals. Ainda não há resultados certificados.
+- **Acessibilidade e navegadores:** auditar WCAG 2.2 AA e Chrome, Firefox, Safari em 360/768/1024/1440 px.
+- **Formulários:** confirmação de saída via botões locais e aviso ao recarregar/fechar; o bloqueio completo de toda navegação interna ainda requer integração de guarda de rota.
+- **Escopo futuro:** arquivados, auditoria, histórico de estoque, ajustes manuais, vendas e financeiro dependem de contratos P1/P2.
+
+Referências: `frontend/PRODUCT.md`, `frontend/DESIGN.md` e `docs/DESIGN_SYSTEM.md`.
