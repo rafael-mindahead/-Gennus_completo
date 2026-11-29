@@ -16,7 +16,7 @@ final class UpdateProduto
                 'nome' => [
                     'required',
                     'string',
-                    'max:150'
+                    'max:120'
                 ],
                 'categoria' => [
                     'nullable',
