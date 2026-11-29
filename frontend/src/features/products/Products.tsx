@@ -20,6 +20,9 @@ export default function Products() {
   // O rascunho só é válido para a URL em que foi digitado (suporta voltar/avançar).
   const [searchDraft, setSearchDraft] = useState<{ base: string; value: string } | null>(null)
   const searchInput = searchDraft?.base === queryFromUrl ? searchDraft.value : queryFromUrl
+  const categoryFromUrl = params.get('categoria') ?? ''
+  const [categoryDraft, setCategoryDraft] = useState<{ base: string; value: string } | null>(null)
+  const categoryInput = categoryDraft?.base === categoryFromUrl ? categoryDraft.value : categoryFromUrl
 
   useEffect(() => {
     if (searchInput === queryFromUrl) return
@@ -34,6 +37,19 @@ export default function Products() {
     }, 350)
     return () => window.clearTimeout(timeout)
   }, [searchInput, queryFromUrl, setParams])
+  useEffect(() => {
+    if (categoryInput === categoryFromUrl) return
+    const timeout = window.setTimeout(() => {
+      setParams(previous => {
+        const next = new URLSearchParams(previous)
+        if (categoryInput.trim()) next.set('categoria', categoryInput.trim())
+        else next.delete('categoria')
+        next.delete('page')
+        return next
+      }, { replace: true })
+    }, 350)
+    return () => window.clearTimeout(timeout)
+  }, [categoryInput, categoryFromUrl, setParams])
   const filters: ProductFilters = {
     page, per_page: 20, q: queryFromUrl.slice(0, 120), unidade: ['un', 'kg', 'L'].includes(params.get('unidade') ?? '') ? (params.get('unidade') ?? '') : '',
     categoria: (params.get('categoria') ?? '').slice(0, 120),
@@ -75,7 +91,7 @@ export default function Products() {
       </div>
       <div className="catalog-filters">
         <label className="search-control"><Search size={18} /><span className="sr-only">Buscar nome ou código de barras</span><input value={searchInput} onChange={e => setSearchDraft({ base: queryFromUrl, value: e.target.value })} placeholder="Buscar nome ou código de barras..." maxLength={120} type="search" /></label>
-        <label className="category-control"><span className="sr-only">Filtrar por categoria</span><input type="search" placeholder="Categoria" maxLength={120} value={filters.categoria} onChange={e => setFilter('categoria', e.target.value)} /></label>
+        <label className="category-control"><span className="sr-only">Filtrar por categoria</span><input type="search" placeholder="Categoria" maxLength={120} value={categoryInput} onChange={e => setCategoryDraft({ base: categoryFromUrl, value: e.target.value })} /></label>
         <label className="select-control"><SlidersHorizontal size={16}/><span className="sr-only">Filtrar por unidade</span><select aria-label="Filtrar por unidade" value={filters.unidade} onChange={e => setFilter('unidade', e.target.value)}><option value="">Todas unidades</option><option value="un">Unidades (un)</option><option value="kg">Quilogramas (kg)</option><option value="L">Litros (L)</option></select></label>
         <label className="select-control"><ArrowDownUp size={16}/><span className="sr-only">Ordenar produtos</span><select aria-label="Ordenar produtos" value={filters.sort + ':' + filters.order} onChange={e => { const [sort, order] = e.target.value.split(':'); setParams(previous => {const next = new URLSearchParams(previous); next.set('sort', sort); next.set('order', order); next.delete('page');return next}) }}><option value="id:desc">Mais recentes</option><option value="id:asc">Mais antigos</option><option value="nome:asc">Nome A–Z</option><option value="nome:desc">Nome Z–A</option><option value="estoque:asc">Menor estoque</option></select></label>
       </div>

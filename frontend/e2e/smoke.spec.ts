@@ -31,6 +31,9 @@ test('login com sessão, dashboard agregado e catálogo real via contratos mocka
   await expect.poll(() => catalogQueries.filter(url => new URL(url).searchParams.has('q')).length).toBe(1)
   const searches = catalogQueries.filter(url => new URL(url).searchParams.has('q'))
   expect(new URL(searches[0]).searchParams.get('q')).toBe('teclado')
+  // Filtragem por categoria também não deve consultar a API a cada tecla.
+  await page.getByPlaceholder('Categoria').pressSequentially('Periféricos', { delay: 25 })
+  await expect.poll(() => catalogQueries.filter(url => new URL(url).searchParams.has('categoria')).length).toBe(1)
 })
 
 test('a tela de login mantém formulário utilizável em 360px', async ({ page }) => {
@@ -104,4 +107,33 @@ test('cadastro de funcionário bloqueia saída com dados não salvos', async ({ 
   await page.getByRole('link', { name: 'Minha conta' }).click()
   await confirm.getByRole('button', { name: 'Confirmar' }).click()
   await expect(page).toHaveURL(/\/conta$/)
+})
+
+test('dashboard, catálogo e formulário permanecem utilizáveis nos breakpoints da V1', async ({ page }) => {
+  await page.route('**/php/valida_sessao.php', route => route.fulfill({
+    json: { status: 'ok', data: { id: '1', nome: 'Gestor Teste',
+      email_corporativo: 'gestor@example.test', perfil: 'administrador',
+      capacidades: ['produtos.visualizar', 'produtos.gravar', 'produtos.excluir', 'usuarios.gerenciar', 'usuarios.criar'] } },
+  }))
+  await page.route('**/php/dashboard_resumo.php', route => route.fulfill({
+    json: { status: 'ok', data: { resumo: { produtos_ativos: 1, produtos_zerados: 0,
+      fonte: 'produtos (MySQL)', atualizado_em: '2026-11-29T12:00:00Z' },
+      por_unidade: [{ unidade: 'un', total: 1, zerados: 0 }],
+      por_categoria: [{ categoria: 'Teste', unidade: 'un', total: 1, zerados: 0 }] } },
+  }))
+  await page.route('**/php/produtos_paginados.php**', route => route.fulfill({
+    json: { status: 'ok', data: { produtos: [{ id: '42', nome: 'Produto Responsivo',
+      categoria: 'Teste', unidade: 'un', estoque: '1.000', preco: '2.00', custo: '1.00',
+      codigo_barras: null }], paginacao: { pagina_atual: 1, ultima_pagina: 1, total: 1, por_pagina: 20 } } },
+  }))
+
+  for (const width of [360, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 860 })
+    for (const path of ['/dashboard', '/produtos', '/usuarios/novo']) {
+      await page.goto(path)
+      await expect(page.locator('main#main')).toBeVisible()
+      await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+        .toBe(true)
+    }
+  }
 })

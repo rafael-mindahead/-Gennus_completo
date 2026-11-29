@@ -96,7 +96,7 @@ jobs:
         env:
           GENNUS_E2E_BASE_URL: http://127.0.0.1:8082
           GENNUS_E2E_ALLOW_WRITES: 'true'
-        run: npx playwright test e2e/live-auth.spec.ts e2e/live-catalog.spec.ts
+        run: npx playwright test e2e/live-auth.spec.ts e2e/live-catalog.spec.ts e2e/live-staff.spec.ts
       - name: Upload traces on failure
         if: failure()
         uses: actions/upload-artifact@v4
