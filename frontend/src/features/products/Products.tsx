@@ -16,10 +16,9 @@ export default function Products() {
   const [notice, setNotice] = useState<{ message: string; variant: 'success' | 'error' } | null>(null)
   const page = Math.max(1, Number(params.get('page')) || 1)
   const queryFromUrl = params.get('q') || ''
-  const [searchInput, setSearchInput] = useState(queryFromUrl)
-
-  // Sincroniza voltar/avançar do navegador sem disparar consultas a cada tecla.
-  useEffect(() => { setSearchInput(queryFromUrl) }, [queryFromUrl])
+  // O rascunho só é válido para a URL em que foi digitado (suporta voltar/avançar).
+  const [searchDraft, setSearchDraft] = useState<{ base: string; value: string } | null>(null)
+  const searchInput = searchDraft?.base === queryFromUrl ? searchDraft.value : queryFromUrl
 
   useEffect(() => {
     if (searchInput === queryFromUrl) return
@@ -73,7 +72,7 @@ export default function Products() {
         <span className="catalog-server-indicator"><span /> Dados do Laravel</span>
       </div>
       <div className="catalog-filters">
-        <label className="search-control"><Search size={18} /><span className="sr-only">Buscar nome ou código de barras</span><input value={searchInput} onChange={e => setSearchInput(e.target.value)} placeholder="Buscar nome ou código de barras..." type="search" /></label>
+        <label className="search-control"><Search size={18} /><span className="sr-only">Buscar nome ou código de barras</span><input value={searchInput} onChange={e => setSearchDraft({ base: queryFromUrl, value: e.target.value })} placeholder="Buscar nome ou código de barras..." type="search" /></label>
         <label className="category-control"><span className="sr-only">Filtrar por categoria</span><input type="search" placeholder="Categoria" value={filters.categoria} onChange={e => setFilter('categoria', e.target.value)} /></label>
         <label className="select-control"><SlidersHorizontal size={16}/><span className="sr-only">Filtrar por unidade</span><select aria-label="Filtrar por unidade" value={filters.unidade} onChange={e => setFilter('unidade', e.target.value)}><option value="">Todas unidades</option><option value="un">Unidades (un)</option><option value="kg">Quilogramas (kg)</option><option value="L">Litros (L)</option></select></label>
         <label className="select-control"><ArrowDownUp size={16}/><span className="sr-only">Ordenar produtos</span><select aria-label="Ordenar produtos" value={filters.sort + ':' + filters.order} onChange={e => { const [sort, order] = e.target.value.split(':'); setParams(previous => {const next = new URLSearchParams(previous); next.set('sort', sort); next.set('order', order); next.delete('page');return next}) }}><option value="id:desc">Mais recentes</option><option value="id:asc">Mais antigos</option><option value="nome:asc">Nome A–Z</option><option value="nome:desc">Nome Z–A</option><option value="estoque:asc">Menor estoque</option></select></label>
